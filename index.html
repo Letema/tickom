@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tickom | Multi-Ticket Purchase</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://js.paystack.co/v1/inline.js"></script>
+<style>
+:root { --primary: #e11d48; --bg: #f8fafc; --dark: #1e293b; --success: #059669; }
+body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); margin: 0; padding: 0; color: var(--dark); }
+
+nav { background: white; padding: 15px 5%; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,0.05); position: sticky; top: 0; z-index: 1000; }
+.logo { font-size: 26px; font-weight: 900; color: var(--primary); cursor: pointer; letter-spacing: -1px; }
+
+.header-section { background: white; padding: 30px 5%; border-bottom: 1px solid #e2e8f0; text-align: center; }
+.search-bar { width: 100%; max-width: 500px; padding: 14px 20px; border: 1px solid #cbd5e1; border-radius: 30px; outline: none; font-size: 16px; transition: 0.3s; }
+.search-bar:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.1); }
+
+.filter-tabs { display: flex; justify-content: center; gap: 10px; margin-top: 20px; overflow-x: auto; padding: 5px; }
+.tab { padding: 10px 25px; background: #f1f5f9; border-radius: 25px; cursor: pointer; transition: 0.3s; font-weight: 600; color: #64748b; border: 1px solid transparent; }
+.tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+.container { max-width: 1200px; margin: 30px auto; padding: 0 20px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 25px; }
+
+.event-card { background: white; border-radius: 15px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.02); cursor: pointer; transition: 0.3s; border: 1px solid #f1f5f9; position: relative; }
+.event-card:hover { transform: translateY(-8px); box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
+.event-card img { width: 100%; height: 180px; object-fit: cover; }
+.event-info { padding: 20px; }
+.event-category { font-size: 11px; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 1px; }
+.event-title { font-size: 18px; margin: 8px 0; font-weight: 700; }
+.price-tag { font-weight: 800; color: var(--dark); font-size: 1.1rem; }
+
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: none; align-items: center; justify-content: center; z-index: 2000; backdrop-filter: blur(5px); }
+.modal { background: white; width: 95%; max-width: 450px; padding: 30px; border-radius: 20px; position: relative; animation: slideUp 0.3s ease-out; box-sizing: border-box; }
+@keyframes slideUp { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+.input-group { margin-bottom: 15px; text-align: left; }
+.input-group label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 14px; color: #475569; }
+.input-group input, .input-group select { width: 100%; padding: 12px; border: 1px solid #e2e8f0; border-radius: 10px; box-sizing: border-box; font-size: 15px; outline: none; }
+
+.btn-confirm { width: 100%; padding: 15px; background: var(--primary); color: white; border: none; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 10px; transition: 0.2s; }
+.btn-confirm:active { transform: scale(0.98); }
+
+.ticket-wrapper { padding: 10px; background: rgb(236, 74, 4); display: flex; flex-direction: column; gap: 15px; }
+
+/* TICKET STYLES */
+.ticket-box { border-radius: 18px; overflow: hidden; width: 100%; position: relative; background: white; box-shadow: 0 10px 25px rgba(0,0,0,0.08); display: flex; }
+.ticket-strip { width: 10px; }
+.regular { background: #3b82f6; }   /* Blue */
+.vip { background: #8b5cf6; }       /* Purple */
+.vvip { background: #f59e0b; }      /* Gold */
+.ticket-content { flex: 1; padding: 20px; }
+.ticket-header { 
+  font-weight: 900; 
+  letter-spacing: 1px; 
+  margin-bottom: 15px; 
+  color: green;
+}
+.ticket-body p { margin: 8px 0; font-size: 15px; }
+.ticket-body span { font-weight: 700; }
+.qr-section { padding: 15px; background: #e3480a; display: flex; align-items: center; justify-content: center; }
+
+.hidden { display: none; }
+</style>
+</head>
+<body>
+
+<nav>
+    <div class="logo" onclick="filterEvents('all')">TICKOM</div>
+    <div style="font-weight: 600; color: #64748b;">My Account</div>
+</nav>
+
+<div class="header-section">
+    <input type="text" class="search-bar" id="searchBox" placeholder="Search sports, music, festivals..." onkeyup="searchEvents()">
+    <div class="filter-tabs">
+        <div class="tab active" onclick="filterEvents('all', this)">All</div>
+        <div class="tab" onclick="filterEvents('sports', this)">Sports</div>
+        <div class="tab" onclick="filterEvents('music', this)">Music</div>
+        <div class="tab" onclick="filterEvents('festival', this)">Festivals</div>
+    </div>
+</div>
+
+<div class="container">
+    <div class="grid" id="eventContainer"></div>
+</div>
+
+<!-- Booking Modal -->
+<div class="modal-overlay" id="bookingModal">
+    <div class="modal">
+        <h2 id="m-title" style="margin:0 0 15px 0; color: var(--primary);">Event Name</h2>
+        <div class="input-group">
+            <label>Select Ticket Category</label>
+            <select id="ticketType" onchange="calcTotal()">
+                <option value="1000">Regular - Ksh 1,000</option>
+                <option value="3500">VIP - Ksh 3,500</option>
+                <option value="8000">VVIP - Ksh 8,000</option>
+            </select>
+        </div>
+        <div class="input-group">
+              <input type="number" id="tQty" value="1" min="1" max="5" oninput="calcTotal()">
+            
+        </div>
+        <div class="input-group">
+            <label>M-Pesa Number</label>
+            <input type="tel" id="custPhone" placeholder="07xxxxxxxx">
+        </div>
+        <div class="input-group">
+            <label>Your Full Name</label>
+            <input type="text" id="custName" placeholder="Name for the ticket">
+        </div>
+        <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 1.3rem; margin: 20px 0; border-top: 1px solid #eee; padding-top: 15px;">
+            <span>Total Cost:</span>
+            <span id="m-total" style="color: var(--primary);">Ksh 1,000</span>
+        </div>
+        <button class="btn-confirm" id="payBtn" onclick="processPayment()">Confirm & Pay</button>
+        <button onclick="closeModal()" style="width:100%; background:none; border:none; margin-top:10px; color:#94a3b8; cursor:pointer;">Cancel</button>
+    </div>
+</div>
+
+<!-- Ticket / Receipt Modal -->
+<div class="modal-overlay" id="receiptModal">
+    <div class="modal" style="padding:20px;">
+        <div class="ticket-wrapper" id="ticketWrapper"></div>
+        <div style="padding-top:15px;">
+            <button class="btn-confirm" onclick="downloadTicket()" style="background: var(--success);">Download Tickets</button>
+            <button onclick="location.reload()" style="width:100%; background:white; border:1px solid #ddd; border-radius:12px; padding:12px; margin-top:10px; color:var(--dark); cursor:pointer;">Back to Home</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// EVENTS DATA
+const events = [
+    { id: 1, title: "Harambee Stars vs Cameroon", cat: "sports", date: "15 May, 2026", loc: "Kasarani Stadium", price: 500, img: "https://source.unsplash.com/400x300/?football" },
+    { id: 2, title: "Walker Town Nairobi", cat: "music", date: "20 May, 2026", loc: "Laurate Garden", price: 2500, img: "https://source.unsplash.com/400x300/?music" },
+    { id: 3, title: "Nairobi Pizza Festival", cat: "festival", date: "02 June, 2026", loc: "Jeevanjee Gardens", price: 1200, img: "https://source.unsplash.com/400x300/?festival" },
+    { id: 4, title: "WRC Safari Rally 2026", cat: "sports", date: "22 June, 2026", loc: "Naivasha", price: 2000, img: "https://source.unsplash.com/400x300/?rally" },
+    { id: 5, title: "Bongo Flava Night", cat: "music", date: "10 July, 2026", loc: "Carnivore Grounds", price: 1500, img: "https://source.unsplash.com/400x300/?concert" },
+    { id: 6, title: "Koroga Festival", cat: "festival", date: "15 July, 2026", loc: "Tatu City", price: 3000, img: "https://source.unsplash.com/400x300/?party" }
+];
+
+let activeEvent = {};
+
+// RENDER EVENTS
+function renderEvents(data) {
+    const container = document.getElementById('eventContainer');
+    container.innerHTML = data.map(ev => `
+        <div class="event-card" onclick="openBooking(${ev.id})">
+            <img src="${ev.img}">
+            <div class="event-info">
+                <span class="event-category">${ev.cat}</span>
+                <div class="event-title">${ev.title}</div>
+                <div class="price-tag">From Ksh ${ev.price.toLocaleString()}</div>
+                <p style="font-size:13px; color:#94a3b8; margin:5px 0;">📅 ${ev.date}</p>
+            </div>
+        </div>
+    `).join('');
+}
+
+// FILTER & SEARCH
+function filterEvents(cat, el) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    if(el) el.classList.add('active');
+    renderEvents(cat === 'all' ? events : events.filter(e => e.cat === cat));
+}
+
+function searchEvents() {
+    const q = document.getElementById('searchBox').value.toLowerCase();
+    renderEvents(events.filter(e => e.title.toLowerCase().includes(q)));
+}
+
+// BOOKING MODAL
+function openBooking(id) {
+    activeEvent = events.find(e => e.id === id);
+    document.getElementById('m-title').innerText = activeEvent.title;
+    document.getElementById('bookingModal').style.display = 'flex';
+    calcTotal();
+}
+
+function closeModal() { document.getElementById('bookingModal').style.display = 'none'; }
+
+function calcTotal() {
+    const price = document.getElementById('ticketType').value;
+    let qty = document.getElementById('tQty').value || 1;
+    if(qty > 5) qty = 5;
+    document.getElementById('tQty').value = qty;
+    document.getElementById('m-total').innerText = "Ksh " + (price * qty).toLocaleString();
+}
+
+// PAYMENT SIMULATION
+function processPayment() {
+    const name = document.getElementById('custName').value;
+    const phone = document.getElementById('custPhone').value;
+    const qty = parseInt(document.getElementById('tQty').value);
+    const amountPerTicket = parseInt(document.getElementById('ticketType').value);
+
+    if (!name || !phone) {
+        alert("Please fill in your Name and M-Pesa Number!");
+        return;
+    }
+
+    if (qty < 1 || qty > 5) {
+        alert("You can buy maximum 5 tickets.");
+        return;
+    }
+
+    const totalAmount = amountPerTicket * qty * 100;
+
+    const btn = document.getElementById('payBtn');
+    btn.innerText = "Processing Payment...";
+    btn.disabled = true;
+
+    let handler = PaystackPop.setup({
+        key: 'pk_test_cef7a54ff429d0bb167029bceb58c712284f688a',
+        email: phone + "@tickom.com",
+        amount: totalAmount,
+        currency: "KES",
+
+        metadata: {
+            custom_fields: [
+                { display_name: "Customer Name", value: name },
+                { display_name: "Phone Number", value: phone }
+            ]
+        },
+
+        callback: function(response) {
+            alert("Payment successful! Ref: " + response.reference);
+            generateFinalTickets(name, qty);
+
+            btn.innerText = "Confirm & Pay";
+            btn.disabled = false;
+        },
+
+        onClose: function() {
+            alert("Payment cancelled");
+            btn.innerText = "Confirm & Pay";
+            btn.disabled = false;
+        }
+    });
+
+    handler.openIframe();
+}
+
+// GENERATE MULTIPLE TICKETS
+function generateFinalTickets(name, qty) {
+    document.getElementById('bookingModal').style.display = 'none';
+    document.getElementById('receiptModal').style.display = 'flex';
+    const wrapper = document.getElementById('ticketWrapper');
+    wrapper.innerHTML = '';
+
+    const select = document.getElementById('ticketType');
+    const typeText = select.options[select.selectedIndex].text.split(' -')[0];
+
+    for(let i=0; i<qty; i++) {
+        const ticketId = "TKM-" + Math.floor(Math.random() * 899999 + 100000);
+
+        const ticketDiv = document.createElement('div');
+        ticketDiv.classList.add('ticket-box');
+        ticketDiv.innerHTML = `
+            <div class="ticket-strip ${typeText.toLowerCase()}"></div>
+            <div class="ticket-content">
+                <div class="ticket-header">TICKOM PASS</div>
+                <div class="ticket-body">
+                    <p>Name: <span>${name}</span></p>
+                    <p>Ticket Number: <span>${ticketId}</span></p>
+                    <p>Type: <span>${typeText}</span></p>
+                </div>
+            </div>
+            <div class="qr-section"><div id="qr${i}"></div></div>
+        `;
+        wrapper.appendChild(ticketDiv);
+
+        new QRCode(document.getElementById(`qr${i}`), { text: ticketId, width: 120, height: 120 });
+    }
+}
+
+// DOWNLOAD ALL TICKETS AS ONE IMAGE
+function downloadTicket() {
+    const target = document.getElementById('ticketWrapper');
+    html2canvas(target, { scale: 2 }).then(canvas => {
+        const link = document.createElement('a');
+        link.download = `Tickom-Tickets-${Date.now()}.png`;
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+    });
+}
+
+// INITIAL LOAD
+renderEvents(events);
+</script>
+
+</body>
+</html>
